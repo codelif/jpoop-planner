@@ -71,7 +71,9 @@ export function useSchedule() {
     () => (timetable ? filterOptions(timetable) : null),
     [timetable],
   );
-  const [day, setDay] = React.useState(daysOfWeek[new Date().getDay()]);
+  // blank in the prebuilt page, it only knows the day it was built on
+  const [day, setDay] = React.useState("");
+  React.useEffect(() => setDay(daysOfWeek[new Date().getDay()]), []);
   const [course, setCourse] = React.useState("");
   const [semester, setSemester] = React.useState("");
   const [phase, setPhase] = React.useState("");

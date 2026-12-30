@@ -268,74 +268,78 @@ export default function Page() {
           onOpenElectives={openElectiveSelector}
         />
 
-        <AnimatePresence
-          initial={false}
-          custom={{ direction: slideDirection, width: viewportW }}
-          mode="wait"
-        >
-          <HorizontalSwipeMotion
-            key={day}
-            disabled={showSkeleton || tableMode}
+        {!day ? (
+          <ScheduleSkeleton />
+        ) : (
+          <AnimatePresence
+            initial={false}
             custom={{ direction: slideDirection, width: viewportW }}
-            variants={slideVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{
-              x: { type: "tween", duration: 0.3, ease: "easeInOut" },
-              opacity: { duration: 0.2 },
-            }}
-            onSwipeLeft={() => changeDay(1)}
-            onSwipeRight={() => changeDay(-1)}
+            mode="wait"
           >
-            <div className="relative" style={{ minHeight: "500px" }}>
-              {showSkeleton ? (
-                <ScheduleSkeleton />
-              ) : timelineItems.length === 0 ? (
-                <NoScheduleResults text={noScheduleResultsText} />
-              ) : (
-                <div className="flex gap-4">
-                  <div className="flex-1">
+            <HorizontalSwipeMotion
+              key={day}
+              disabled={showSkeleton || tableMode}
+              custom={{ direction: slideDirection, width: viewportW }}
+              variants={slideVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{
+                x: { type: "tween", duration: 0.3, ease: "easeInOut" },
+                opacity: { duration: 0.2 },
+              }}
+              onSwipeLeft={() => changeDay(1)}
+              onSwipeRight={() => changeDay(-1)}
+            >
+              <div className="relative" style={{ minHeight: "500px" }}>
+                {showSkeleton ? (
+                  <ScheduleSkeleton />
+                ) : timelineItems.length === 0 ? (
+                  <NoScheduleResults text={noScheduleResultsText} />
+                ) : (
+                  <div className="flex gap-4">
+                    <div className="flex-1">
+                      {showBreaks && (
+                        <div className="md:hidden mb-8">
+                          <BreaksSection breaks={breaks} />
+                        </div>
+                      )}
+                      <div className="relative flex gap-16">
+                        {showTimeline && (
+                          <Timeline
+                            timelineItems={timelineItems}
+                            uniqueTimes={uniqueTimes}
+                            cardRefs={cardRefs.current}
+                          />
+                        )}
+                        <div className="flex-1 space-y-10 text-foreground transition-all">
+                          {timelineItems.map((item, index) => {
+                            const timeActive = isCardTimeActive(item);
+                            return (
+                              <div key={index} ref={cardRefs.current[index]}>
+                                <ScheduleCard
+                                  item={item}
+                                  timeActive={timeActive}
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
                     {showBreaks && (
-                      <div className="md:hidden mb-8">
-                        <BreaksSection breaks={breaks} />
+                      <div className="w-80 hidden md:block">
+                        <div className="sticky top-20">
+                          <BreaksSection breaks={breaks} />
+                        </div>
                       </div>
                     )}
-                    <div className="relative flex gap-16">
-                      {showTimeline && (
-                        <Timeline
-                          timelineItems={timelineItems}
-                          uniqueTimes={uniqueTimes}
-                          cardRefs={cardRefs.current}
-                        />
-                      )}
-                      <div className="flex-1 space-y-10 text-foreground transition-all">
-                        {timelineItems.map((item, index) => {
-                          const timeActive = isCardTimeActive(item);
-                          return (
-                            <div key={index} ref={cardRefs.current[index]}>
-                              <ScheduleCard
-                                item={item}
-                                timeActive={timeActive}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
                   </div>
-                  {showBreaks && (
-                    <div className="w-80 hidden md:block">
-                      <div className="sticky top-20">
-                        <BreaksSection breaks={breaks} />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </HorizontalSwipeMotion>
-        </AnimatePresence>
+                )}
+              </div>
+            </HorizontalSwipeMotion>
+          </AnimatePresence>
+        )}
         {!showSkeleton && timelineItems.length > 0 && (
           <div className="text-xs text-center text-muted-foreground mt-2 absolute bottom-4 left-0 right-0">
             <span className="block md:hidden">
