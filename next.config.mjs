@@ -1,16 +1,15 @@
+// stamped once and inherited by the build workers, so every chunk agrees on it
+process.env.NEXT_PUBLIC_APP_VERSION ||=
+  "jiit-planner-v" +
+  new Date()
+    .toLocaleString("sv-SE", { timeZone: "Asia/Kolkata" })
+    .replaceAll("-", ".")
+    .replaceAll(":", ".")
+    .replace(" ", "_");
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  rewrites: async () => {
-    return [
-      {
-        source: '/api/:path*',
-        destination:
-          process.env.NODE_ENV === 'development'
-            ? 'http://127.0.0.1:5328/api/:path*'
-            : '/api/',
-      },
-    ]
-  },
+  env: { NEXT_PUBLIC_APP_VERSION: process.env.NEXT_PUBLIC_APP_VERSION },
   redirects: async () => {
     return [
       {

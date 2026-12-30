@@ -12,6 +12,7 @@ import { SwipeHint } from "@/components/SwipeHint";
 import { UpdateIndicator } from "@/components/UpdateIndicator";
 import { ScheduleFilters } from "@/components/ScheduleFilters";
 import { ScheduleSkeleton } from "@/components/ScheduleSkeleton";
+import { MovedNote } from "@/components/MovedNote";
 import { NoScheduleResults } from "@/components/NoScheduleResults";
 import { TimetableComparison } from "@/components/TimetableComparison";
 import { slideVariants, HorizontalSwipeMotion } from "@/app/lib/motion";
@@ -52,7 +53,6 @@ export default function Page() {
     semester,
     phase,
     batch,
-    offline,
     showSkeleton,
     timelineItems,
     uniqueTimes,
@@ -78,6 +78,9 @@ export default function Page() {
     allDaysClasses,
     breaks,
     metadata,
+    timetable,
+    moved,
+    dismissMoved,
 
     // NEW: electives
     hasElectives,
@@ -97,10 +100,9 @@ export default function Page() {
   const [showComparison, setShowComparison] = React.useState(false);
 
   React.useEffect(() => {
-    // so 2 different version strings:
-    // appVersion: for label; updated by script; same as service worker
+    // appVersion: stamped at build in next.config.mjs, shown in settings
     // clearVersion: used for nuking the localStorage; updated manually; if localStorage is corrupted irrepairably
-    const appVersion = "jiit-planner-v2026.08.15_22.57.20";
+    const appVersion = process.env.NEXT_PUBLIC_APP_VERSION;
     const clearVersion = "v2026.01.02";
     const storedClearVersion = localStorage.getItem("clear-version");
 
@@ -167,6 +169,7 @@ export default function Page() {
         <UpdateIndicator status={updateStatus} />
 
         <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-4 relative overflow-auto">
+          <MovedNote moved={moved} onDismiss={dismissMoved} />
           <ScheduleFilters
             day={day}
             daysOfWeek={daysOfWeek}
@@ -215,6 +218,7 @@ export default function Page() {
         {showComparison && metadata && (
           <TimetableComparison
             metadata={metadata}
+            timetable={timetable}
             onClose={() => setShowComparison(false)}
           />
         )}
@@ -240,6 +244,7 @@ export default function Page() {
       <UpdateIndicator status={updateStatus} />
 
       <main className="flex-1 w-full max-w-4xl mx-auto px-4 py-4 relative">
+        <MovedNote moved={moved} onDismiss={dismissMoved} />
         <ScheduleFilters
           day={day}
           daysOfWeek={daysOfWeek}
@@ -358,6 +363,7 @@ export default function Page() {
       {showComparison && metadata && (
         <TimetableComparison
           metadata={metadata}
+          timetable={timetable}
           onClose={() => setShowComparison(false)}
         />
       )}

@@ -1,86 +1,66 @@
-const CACHE_NAME = 'jiit-planner-v2026.08.15_22.57.20';
-const urlsToCache = [
-    '/',
-    // Add other assets you want to cache
-];
+// keeps one complete copy of the app for offline use. timetable data isn't
+// handled here, the page saves that itself (app/hooks/useTimetable.js).
+// registered as /sw.js?v=<build>, so every deploy installs a fresh copy.
+const CACHE_NAME = `jiit-planner-${new URL(self.location).searchParams.get("v")}`;
+const PAGE_TIMEOUT_MS = 3000;
 
-self.addEventListener('install', (event) => {
-    event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then((cache) => {
-                return cache.addAll(urlsToCache);
-            })
-            .catch((error) => {
-                console.error('Failed to cache during install:', error);
-            })
-    );
-    self.skipWaiting();
+async function saveApp() {
+  const page = await fetch("/", { cache: "no-store" });
+  if (!page.ok) throw new Error(`page answered ${page.status}`);
+  const html = await page.clone().text();
+  const assets = new Set(html.match(/\/_next\/static\/[^"'\\\s)<>]+/g));
+  const cache = await caches.open(CACHE_NAME);
+  await cache.addAll([
+    ...assets,
+    "/manifest.webmanifest",
+    "/web-app-manifest-192x192.png",
+  ]);
+  // last, so a page is never saved without its scripts
+  await cache.put("/", page);
+}
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  event.waitUntil(saveApp());
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) =>
-      Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            console.log("Deleting old cache:", cacheName);
-            return caches.delete(cacheName);
-          }
-        })
-      )
-    )
+    caches
+      .keys()
+      .then((names) =>
+        Promise.all(
+          names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n)),
+        ),
+      ),
   );
 });
 
-self.addEventListener('fetch', (event) => {
-    const url = new URL(event.request.url);
-    
-    // Skip caching entirely for API calls - be more explicit
-    if (url.pathname.startsWith('/api/')) {
-        console.log('SW: Bypassing cache for API call:', url.pathname);
-        event.respondWith(
-            fetch(event.request).catch((error) => {
-                console.error('SW: API fetch failed:', error);
-                throw error;
-            })
-        );
-        return;
-    }
+async function openPage(request) {
+  const network = fetch(request).then((res) => {
+    if (res.status >= 500) throw new Error(`page answered ${res.status}`);
+    return res;
+  });
+  const saved = await caches.match("/");
+  if (!saved) return network;
+  const timeout = new Promise((resolve) =>
+    setTimeout(resolve, PAGE_TIMEOUT_MS, saved),
+  );
+  return Promise.race([network.catch(() => saved), timeout]);
+}
 
-    // Handle non-API requests with caching
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(openPage(request));
+  } else if (!url.pathname.startsWith("/api/")) {
     event.respondWith(
-        caches.match(event.request)
-            .then((response) => {
-                // Return cached response if available
-                if (response) {
-                    console.log('SW: Serving from cache:', url.pathname);
-                    return response;
-                }
-                
-                // Fetch from network and cache
-                console.log('SW: Fetching from network:', url.pathname);
-                return fetch(event.request).then(
-                    (response) => {
-                        // Only cache successful responses
-                        if (!response || response.status !== 200 || response.type !== 'basic') {
-                            return response;
-                        }
-                        
-                        // Clone the response before caching
-                        const responseToCache = response.clone();
-                        caches.open(CACHE_NAME)
-                            .then((cache) => {
-                                cache.put(event.request, responseToCache);
-                                console.log('SW: Cached:', url.pathname);
-                            });
-                        return response;
-                    }
-                ).catch((error) => {
-                    console.error('SW: Network fetch failed:', error);
-                    throw error;
-                });
-            })
+      caches.match(request).then((saved) => saved || fetch(request)),
     );
+  }
 });
 
 self.addEventListener('push', function (event) {
@@ -104,10 +84,4 @@ self.addEventListener('notificationclick', function (event) {
     console.log('Notification click received.');
     event.notification.close();
     event.waitUntil(clients.openWindow('/'));
-});
-
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'SKIP_WAITING') {
-    self.skipWaiting();
-  }
 });

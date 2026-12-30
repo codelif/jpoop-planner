@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { batchWeek } from "@/app/lib/timetable";
 
 function timeToMinutes(timeStr) {
   const [time, meridiem] = timeStr.split(" ");
@@ -379,23 +380,19 @@ function DayComparisonView({ day, batchesData, batchLabels }) {
   );
 }
 
-export function TimetableComparison({ metadata, onClose }) {
+export function TimetableComparison({ metadata, timetable, onClose }) {
   const [batches, setBatches] = React.useState([
     {
       course: "",
       semester: "",
       phase: "",
       batch: "",
-      data: {},
-      loading: false,
     },
     {
       course: "",
       semester: "",
       phase: "",
       batch: "",
-      data: {},
-      loading: false,
     },
   ]);
 
@@ -447,8 +444,6 @@ export function TimetableComparison({ metadata, onClose }) {
         semester: "",
         phase: "",
         batch: "",
-        data: {},
-        loading: false,
       },
     ]);
   };
@@ -467,63 +462,16 @@ export function TimetableComparison({ metadata, onClose }) {
         newBatches[index].semester = "";
         newBatches[index].phase = "";
         newBatches[index].batch = "";
-        newBatches[index].data = {};
       } else if (field === "semester") {
         newBatches[index].phase = "";
         newBatches[index].batch = "";
-        newBatches[index].data = {};
       } else if (field === "phase") {
         newBatches[index].batch = "";
-        newBatches[index].data = {};
       }
 
       return newBatches;
     });
   };
-
-  const setBatchLoading = (index, loading) => {
-    setBatches((prevBatches) => {
-      const newBatches = [...prevBatches];
-      newBatches[index] = { ...newBatches[index], loading };
-      return newBatches;
-    });
-  };
-
-  const setBatchData = (index, data) => {
-    setBatches((prevBatches) => {
-      const newBatches = [...prevBatches];
-      newBatches[index] = { ...newBatches[index], data };
-      return newBatches;
-    });
-  };
-
-  React.useEffect(() => {
-    batches.forEach(async (batch, index) => {
-      const { course, semester, phase, batch: batchId } = batch;
-
-      if (!course || !semester || !phase || !batchId) {
-        setBatchData(index, {});
-        return;
-      }
-
-      setBatchLoading(index, true);
-      try {
-        const url = `/api/allclasses?course=${encodeURIComponent(course)}&semester=${encodeURIComponent(semester)}&phase=${encodeURIComponent(phase)}&batch=${encodeURIComponent(batchId)}`;
-        const res = await fetch(url);
-        const data = await res.json();
-        setBatchData(index, data.classes || {});
-      } catch (err) {
-        console.error(`Error fetching batch ${index + 1} data:`, err);
-        setBatchData(index, {});
-      } finally {
-        setBatchLoading(index, false);
-      }
-    });
-  }, [
-    batches
-      .map((b) => `${b.course}-${b.semester}-${b.phase}-${b.batch}`)
-      .join(","),
-  ]);
 
   const getBatchLabel = (course, semester, phase, batch) => {
     const batchData = metadata?.batches?.[course]?.[semester]?.[phase]?.find(
@@ -536,16 +484,14 @@ export function TimetableComparison({ metadata, onClose }) {
     return `${courseCode} - ${semesterNum} - ${phaseNum} - ${batchData?.name || batch}`;
   };
 
-  const validBatches = batches.filter(
-    (batch) =>
-      batch.course &&
-      batch.semester &&
-      batch.phase &&
-      batch.batch &&
-      Object.keys(batch.data).length > 0,
-  );
+  const validBatches = batches
+    .filter((b) => b.course && b.semester && b.phase && b.batch)
+    .map((b) => ({
+      ...b,
+      data: batchWeek(timetable, b.course, b.semester, b.phase, b.batch),
+    }))
+    .filter((b) => Object.keys(b.data).length > 0);
   const canCompare = validBatches.length >= 2;
-  const isAnyLoading = batches.some((batch) => batch.loading);
 
   const colorSchemes = ["primary", "secondary", "accent", "muted"];
 
@@ -647,15 +593,6 @@ export function TimetableComparison({ metadata, onClose }) {
               </div>
             </div>
 
-            {isAnyLoading && (
-              <div className="text-center py-8">
-                <Clock className="h-8 w-8 animate-spin mx-auto mb-2 text-primary" />
-                <p className="text-muted-foreground">
-                  Loading timetable data...
-                </p>
-              </div>
-            )}
-
             {canCompare && (
               <div className="flex flex-wrap gap-2 justify-center">
                 {DAYS.map((day) => (
@@ -686,7 +623,7 @@ export function TimetableComparison({ metadata, onClose }) {
               />
             )}
 
-            {!canCompare && !isAnyLoading && (
+            {!canCompare && (
               <div className="text-center py-12">
                 <ArrowLeftRight className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
                 <h3 className="text-lg font-semibold text-foreground mb-2">

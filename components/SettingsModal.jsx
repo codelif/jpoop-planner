@@ -90,9 +90,8 @@ export function SettingsModal({
   }, [open, appVersion, cacheVersion]);
 
   React.useEffect(() => {
-    console.log("Modal opened:", open);
     if (!open) return;
-    const raw = JSON.parse(localStorage.getItem("metadata"))["cacheVersion"];
+    const raw = JSON.parse(localStorage.getItem("timetable"))?.version;
     if (!raw) return;
 
     const match = raw.match(
